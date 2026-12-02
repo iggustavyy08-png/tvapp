@@ -1,0 +1,40 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050507"><title>Adicionar playlist na TV</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050507;color:#f2f2f5;font:17px/1.4 -apple-system,system-ui,sans-serif;padding:max(20px,env(safe-area-inset-top)) 18px 40px}
+main{max-width:520px;margin:0 auto}h1{font-size:24px;margin:8px 0 4px}p{color:#a3a3b2;margin:6px 0 16px}
+.tabs{display:flex;gap:8px;margin:14px 0}.tabs button{flex:1;padding:12px;border-radius:12px;border:0;background:#1b1b24;color:#ddd;font-size:16px}.tabs .on{background:#3b82f6;color:#fff;font-weight:600}
+label{display:block;font-size:14px;color:#a3a3b2;margin:12px 0 4px}input{width:100%;padding:14px;border-radius:12px;border:1px solid #2a2a36;background:#14141b;color:#fff;font-size:17px}
+.go{width:100%;margin-top:22px;padding:16px;border:0;border-radius:14px;background:#3b82f6;color:#fff;font-size:18px;font-weight:700}.go:disabled{opacity:.5}
+.msg{margin-top:16px;padding:14px;border-radius:12px;background:#14141b}.err{color:#ff7b7b}.ok{color:#6ee7a0}.small{font-size:13px;color:#7c7c8c}
+</style></head><body><main>
+<h1>Adicionar playlist na TV</h1><p>Cole os dados da sua lista. Ao tocar em Adicionar, a TV carrega sozinha.</p>
+<label>Código da TV</label><input id="code" autocapitalize="none" autocomplete="off" placeholder="xxxx-xxxx">
+<div class="tabs"><button id="t1" class="on" type="button">Lista M3U</button><button id="t2" type="button">Xtream Codes</button></div>
+<label>Nome (opcional)</label><input id="name" placeholder="Minha playlist">
+<div id="f1"><label>Link da lista M3U</label><input id="url" type="url" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="http://servidor/lista.m3u"></div>
+<div id="f2" hidden><label>Servidor</label><input id="server" type="url" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="http://servidor:porta">
+<label>Usuário</label><input id="user" autocapitalize="none" autocomplete="off"><label>Senha</label><input id="pass" autocapitalize="none" autocomplete="off"></div>
+<button class="go" id="go" type="button">Adicionar</button><div id="out"></div>
+<p class="small">Use apenas listas e contas que você tem autorização para acessar. Os dados passam por um canal temporário e são apagados assim que a TV os recebe.</p>
+</main><script>
+(function(){var C={"url":"https://dlvpxjfklbsyexmfjfnc.supabase.co","key":"sb_publishable_FsjWRq0DqQH-STJ9Nd-kGg_tZRMfkGc"};var $=function(i){return document.getElementById(i)};var type='m3u';
+var h=(location.hash||'').replace('#','');if(h)$('code').value=h.replace(/(.{4})(?=.)/g,'$1-');
+function tab(t){type=t;$('f1').hidden=t!=='m3u';$('f2').hidden=t!=='xtream';$('t1').className=t==='m3u'?'on':'';$('t2').className=t==='xtream'?'on':''}
+$('t1').onclick=function(){tab('m3u')};$('t2').onclick=function(){tab('xtream')};
+function say(t,c){$('out').innerHTML='<div class="msg '+(c||'')+'"></div>';$('out').firstChild.textContent=t}
+function rpc(fn,b){var hd={apikey:C.key,'Content-Type':'application/json'};if(/^eyJ/.test(C.key))hd.Authorization='Bearer '+C.key;
+return fetch(C.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:hd,body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}).then(function(t){return t?JSON.parse(t):null})}
+$('go').onclick=function(){var code=$('code').value.toLowerCase().replace(/[^a-z0-9]/g,'');
+if(code.length!==8)return say('Digite o código de 8 letras/números que aparece na TV.','err');
+var src={type:type,name:$('name').value.trim()};
+if(type==='m3u'){src.url=$('url').value.trim();if(!/^https?:\/\/\S+$/i.test(src.url))return say('Cole o endereço completo da lista (http:// ou https://).','err')}
+else{src.server=$('server').value.trim();src.username=$('user').value.trim();src.password=$('pass').value;
+if(!/^https?:\/\/\S+$/i.test(src.server)||!src.username||!src.password)return say('Preencha servidor (com http://), usuário e senha.','err')}
+$('go').disabled=true;say('Enviando para a TV…');var key='pair'+code;
+rpc('sync_put',{p_code:key,p_data:{src:src,at:Date.now()}}).then(function(){var n=0;
+(function poll(){rpc('sync_get',{p_code:key}).then(function(d){if(d&&d.done){say('Pronto! A TV recebeu a playlist e está carregando.','ok');$('go').disabled=false}
+else if(++n>20){say('Enviado. Se a TV não reagir em alguns segundos, confira se ela ainda está na tela do QR code.','ok');$('go').disabled=false}else setTimeout(poll,1500)}).catch(function(){setTimeout(poll,1500)})})()})
+.catch(function(e){say('Não consegui enviar ('+e.message+'). Verifique a internet e tente de novo.','err');$('go').disabled=false})};
+})();
+</script></body></html>
